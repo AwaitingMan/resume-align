@@ -81,6 +81,23 @@ td {
   margin: 4px 0 0;
 }
 
+.demo-note {
+  align-items: center;
+  background: #eef6ff;
+  border: 1px solid #c8def7;
+  border-radius: 8px;
+  color: #1f4f8b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+}
+
+.demo-note span {
+  color: #344054;
+}
+
 .primary-button {
   background: #1f4f8b;
   color: #ffffff;
@@ -129,6 +146,11 @@ td {
   margin: 0;
 }
 
+.panel-subtext {
+  color: #5f6b7a;
+  margin: -4px 0 12px;
+}
+
 .input-panel textarea {
   border: 1px solid #cfd6e2;
   border-radius: 6px;
@@ -148,6 +170,18 @@ td {
 }
 
 .error-banner.compact {
+  margin: 0 0 12px;
+}
+
+.success-banner {
+  background: #e5f8ed;
+  border: 1px solid #a9e0c2;
+  border-radius: 8px;
+  color: #16794c;
+  padding: 12px 14px;
+}
+
+.success-banner.compact {
   margin: 0 0 12px;
 }
 

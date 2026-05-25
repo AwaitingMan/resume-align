@@ -16,19 +16,20 @@ const SAMPLE_RESUME = `Alex Chen
 Software Engineer
 
 Summary
-Backend-focused software engineer with experience building Python APIs and data workflows.
+Backend-focused software engineer with experience building internal tools, Python APIs, and data workflows.
 
 Skills
 Python, FastAPI, SQL, PostgreSQL, Docker, React
 
 Experience
 Software Engineer, ExampleCo
-- Built FastAPI services for internal workflow automation.
+- Built Python and FastAPI services for internal workflow automation.
 - Designed SQL data models and optimized reporting queries.
 - Collaborated with frontend engineers to connect React interfaces to backend APIs.
 
 Projects
-- Created a resume analysis prototype that parsed text input and generated structured summaries.`;
+- Created a resume analysis prototype that parsed text input and generated structured summaries.
+- Containerized local development services with Docker for repeatable team setup.`;
 
 const SAMPLE_JOB_DESCRIPTION = `We are hiring a software engineer to build and maintain internal web applications.
 
@@ -36,10 +37,12 @@ Required:
 - Experience with Python and FastAPI.
 - Ability to design APIs and work with SQL databases.
 - Collaborate with frontend engineers.
+- Experience with AWS cloud services.
 
 Preferred:
 - React experience.
-- PostgreSQL or Docker experience.`;
+- PostgreSQL or Docker experience.
+- Clear communication of technical tradeoffs.`;
 
 export default function App() {
   const [resumeText, setResumeText] = useState(SAMPLE_RESUME);
@@ -50,12 +53,18 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [markdownPreview, setMarkdownPreview] = useState("");
 
   async function handleAnalyze() {
+    if (!resumeText.trim() || !jobDescription.trim()) {
+      setErrorMessage("Resume and job description are both required.");
+      return;
+    }
     setIsLoading(true);
     setErrorMessage(null);
     setExportErrorMessage(null);
+    setExportNotice(null);
     setLocalStatuses({});
     setMarkdownPreview("");
     try {
@@ -80,17 +89,20 @@ export default function App() {
     if (!includeAll && acceptedSuggestions.length === 0) {
       setExportErrorMessage("No accepted suggestions to export.");
       setMarkdownPreview("");
+      setExportNotice(null);
       return;
     }
 
     setIsExporting(true);
     setExportErrorMessage(null);
+    setExportNotice(null);
     try {
       const markdown = await exportMarkdown({
         rewrite_suggestions: includeAll ? suggestions : acceptedSuggestions,
         include_all: includeAll
       });
       setMarkdownPreview(markdown);
+      setExportNotice(includeAll ? "Exported all suggestions." : "Exported accepted suggestions.");
     } catch (error) {
       setExportErrorMessage(error instanceof Error ? error.message : "Markdown export failed.");
     } finally {
@@ -115,7 +127,14 @@ export default function App() {
     if (!markdownPreview) {
       return;
     }
-    await navigator.clipboard.writeText(markdownPreview);
+    setExportErrorMessage(null);
+    setExportNotice(null);
+    try {
+      await navigator.clipboard.writeText(markdownPreview);
+      setExportNotice("Markdown copied to clipboard.");
+    } catch {
+      setExportErrorMessage("Copy failed. Select the preview text and copy it manually.");
+    }
   }
 
   function handleDownloadMarkdown() {
@@ -129,7 +148,11 @@ export default function App() {
     link.download = "resumealign_export.md";
     link.click();
     URL.revokeObjectURL(url);
+    setExportNotice("Downloaded resumealign_export.md.");
   }
+
+  const suggestionsForExport = suggestionsWithLocalStatuses();
+  const acceptedSuggestionCount = suggestionsForExport.filter((suggestion) => suggestion.status === "accepted").length;
 
   return (
     <main className="app-shell">
@@ -142,6 +165,11 @@ export default function App() {
           {isLoading ? "Analyzing..." : "Analyze"}
         </button>
       </header>
+
+      <section className="demo-note">
+        <strong>Demo flow</strong>
+        <span>Paste or use samples, analyze evidence coverage, accept supported rewrites, then export Markdown.</span>
+      </section>
 
       <section className="input-grid">
         <TextInputPanel
@@ -188,11 +216,19 @@ export default function App() {
                 [key]: status
               }))
             }
+            onAfterStatusChange={() => {
+              setMarkdownPreview("");
+              setExportErrorMessage(null);
+              setExportNotice(null);
+            }}
           />
           <MarkdownExportPanel
             markdown={markdownPreview}
             errorMessage={exportErrorMessage}
+            noticeMessage={exportNotice}
             isExporting={isExporting}
+            acceptedCount={acceptedSuggestionCount}
+            totalCount={suggestionsForExport.length}
             onExportAccepted={() => handleExportMarkdown(false)}
             onExportAll={() => handleExportMarkdown(true)}
             onCopy={handleCopyMarkdown}

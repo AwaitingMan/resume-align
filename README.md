@@ -1,23 +1,41 @@
 # ResumeAlign MVP
 
-ResumeAlign is an evidence-based resume-to-job-description matching MVP. The backend keeps the analysis pipeline modular so provider, storage, parser, and exporter implementations can be replaced without rewriting the API contract.
+ResumeAlign is an evidence-based resume-to-job-description matching system. It is intentionally not a black-box GPT resume generator: the app parses a job description into structured requirements, maps those requirements to evidence from the original resume, generates rewrite suggestions only from supported evidence, flags unsupported claims, and exports accepted suggestions as Markdown.
 
-## What Is Included
+The MVP is designed to stay modular so future OpenAI, PostgreSQL, pgvector, PDF/DOCX parsing, and DOCX/PDF export work can be added without rewriting the core flow.
 
-- FastAPI backend with `/health` and `/analyze`
-- Pydantic schemas for resume chunks, job requirements, evidence matches, rewrite suggestions, and analysis reports
-- Deterministic plain-text resume parser
-- LLM-backed JD parser abstraction with validated JSON output and one retry on invalid model output
-- OpenAI provider hooks for JD parsing and embeddings
-- Mock LLM provider, deterministic fake embedding provider, mock rewrite provider, and rule-based hallucination checker for no-key local development
-- In-memory vector store interface and placeholder implementation
-- Embedding-based semantic matching with configurable `top_k` and support thresholds
-- Evidence-based rewrite suggestions generated only from strong or partial evidence matches
-- Hallucination warnings that flag unsupported technologies, numbers, deployment claims, business outcomes, and leadership claims
-- Explainable scoring service with component scores
-- Stable `AnalysisReport` response including `analysis_id`
-- Sample resume and job description
-- Tests for parser, scoring, JD validation, matching behavior, rewrite filtering, hallucination warnings, and API response structure
+## Current Features
+
+- FastAPI backend with `/health`, `/analyze`, and `/export/markdown`.
+- React + TypeScript/Vite single-page frontend.
+- Plain-text resume parsing into sections and chunks.
+- JD parsing through a provider interface, with mock provider enabled by default.
+- Deterministic fake embeddings plus keyword fallback for no-key local matching.
+- In-memory vector search interface.
+- Explainable component scoring.
+- Evidence matches with `strong`, `partial`, `weak`, and `missing` support levels.
+- Evidence-based rewrite suggestions for strong/partial matches.
+- Rule-based hallucination warnings for unsupported technologies, numbers, deployment, business results, or leadership claims.
+- Local Accept/Reject review state in the frontend.
+- Markdown preview, copy, and download for accepted suggestions.
+- Backend tests that do not call external APIs.
+
+## Architecture
+
+```text
+Resume text + Job description
+  -> ResumeParser
+  -> JDParser provider
+  -> EmbeddingProvider
+  -> MatchingService + VectorStore
+  -> ScoringService
+  -> RewriteProvider
+  -> HallucinationProvider
+  -> AnalysisReport
+  -> MarkdownExportService
+```
+
+The route handlers are thin. Business logic lives in backend services, and provider/storage boundaries are replaceable.
 
 ## Project Structure
 
@@ -41,24 +59,11 @@ frontend/
     types/
 ```
 
-## Setup
+## Environment
 
-```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
+The project runs without an API key by default.
 
-On macOS or Linux, activate the environment with:
-
-```bash
-source .venv/bin/activate
-```
-
-## Environment Variables
-
-Copy `backend/.env.example` if you want a local env file. The app runs without an API key by default:
+Backend defaults:
 
 ```text
 APP_ENV=local
@@ -70,6 +75,7 @@ HALLUCINATION_PROVIDER=rule_based
 OPENAI_API_KEY=
 OPENAI_LLM_MODEL=gpt-4.1-mini
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+ENABLE_KEYWORD_FALLBACK=true
 MATCH_TOP_K=3
 MAX_REWRITE_SUGGESTIONS=10
 MATCH_STRONG_THRESHOLD=0.78
@@ -77,42 +83,32 @@ MATCH_PARTIAL_THRESHOLD=0.62
 MATCH_WEAK_THRESHOLD=0.50
 ```
 
-To enable OpenAI-backed JD parsing and embeddings later, install dependencies from `requirements.txt`, set `OPENAI_API_KEY`, and switch:
-
-```text
-LLM_PROVIDER=openai
-EMBEDDING_PROVIDER=openai
-REWRITE_PROVIDER=openai
-HALLUCINATION_PROVIDER=openai
-OPENAI_API_KEY=your_api_key_here
-```
-
-Do not commit `.env`; it is ignored by `.gitignore`.
-
-Frontend environment:
+Frontend default:
 
 ```text
 VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-`VITE_API_BASE_URL` controls where the React app sends `/analyze` requests. `CORS_ORIGINS` controls which frontend origins FastAPI allows during local development. The default provider configuration is mock/fake/rule-based and does not require an API key.
+Copy `backend/.env.example` or `frontend/.env.example` only if you need local overrides. Do not commit `.env` files.
 
-## Run the Backend
+## Backend Setup
 
 ```bash
 cd backend
+python -m venv .venv
 .\.venv\Scripts\activate
+pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Then open:
+Backend URLs:
 
 ```text
 http://127.0.0.1:8000/health
 http://127.0.0.1:8000/docs
 ```
 
-## Run the Frontend
+## Frontend Setup
 
 ```bash
 cd frontend
@@ -120,111 +116,56 @@ npm install
 npm run dev
 ```
 
-The Vite app runs at:
+Frontend URL:
 
 ```text
 http://localhost:5173
 ```
 
-The frontend calls `http://127.0.0.1:8000` by default. To point it elsewhere, create `frontend/.env`:
+## Tests and Build
 
-```text
-VITE_API_BASE_URL=http://127.0.0.1:8000
-```
-
-## Build the Frontend
-
-```bash
-cd frontend
-npm run build
-```
-
-## Run Tests
+Backend tests:
 
 ```bash
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-## Manual Demo
-
-1. Start the backend with `uvicorn app.main:app --reload` from `backend/`.
-2. Start the frontend with `npm run dev` from `frontend/`.
-3. Open `http://localhost:5173`.
-4. Use the sample resume and sample JD, or paste your own text.
-5. Click `Analyze`.
-6. Review the score, JD requirements, evidence mapping, resume chunks, rewrite suggestions, and warnings.
-
-## Example Analyze Request
+Frontend build:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/analyze ^
-  -H "Content-Type: application/json" ^
-  -d "{\"resume_text\":\"Skills\nPython, FastAPI\n\nExperience\n- Built FastAPI APIs.\",\"job_description\":\"Required experience with Python and FastAPI. Build APIs.\"}"
+cd frontend
+npm run build
 ```
 
-The response is an `AnalysisReport` JSON object with `analysis_id`, job requirements, resume chunks, evidence matches, component scores, missing requirements, seniority signals, JD keywords, and rewrite suggestions. Raw embedding vectors are never returned in the API response.
+## Manual Demo
 
-## Milestone 2 Notes
+1. Start the backend from `backend/` with `uvicorn app.main:app --reload`.
+2. Start the frontend from `frontend/` with `npm run dev`.
+3. Open `http://localhost:5173`.
+4. Use the sample resume and sample JD.
+5. Click `Analyze`.
+6. Review the overall score, component scores, JD requirements, missing requirements, evidence mapping, resume chunks, rewrite suggestions, and warnings.
+7. Accept one or more rewrite suggestions.
+8. Click `Export Accepted`.
+9. Preview the Markdown, copy it, or download `resumealign_export.md`.
 
-Milestone 2 adds provider-backed architecture for JD parsing and embeddings:
+## API Summary
 
-- `JDParser` now calls an `LLMProvider`, validates JSON with Pydantic, and retries once on invalid output.
-- `OpenAIProvider` and `OpenAIEmbeddingProvider` are available when configured with `OPENAI_API_KEY`.
-- `MockLLMProvider` and `DeterministicFakeEmbeddingProvider` remain the defaults so local tests and `/analyze` work without external API calls.
-- Semantic matching uses the configured embedding provider plus the existing `InMemoryVectorStore`.
-- Rewrite generation and hallucination checking are still mock/skeleton services.
+`POST /analyze`
 
-## Milestone 3 Notes
+Request:
 
-Milestone 3 adds evidence-based rewrite suggestions and hallucination warnings:
+```json
+{
+  "resume_text": "...",
+  "job_description": "..."
+}
+```
 
-- `RewriteService` only generates suggestions for `strong` or `partial` evidence matches.
-- `weak` and `missing` matches are not rewritten.
-- Each `RewriteSuggestion` includes the original chunk, matched requirement ids, supporting evidence ids, unsupported claims, risk level, and review status.
-- The default `MockRewriteProvider` keeps rewrites evidence-preserving and works without an API key.
-- The default `RuleBasedHallucinationProvider` flags likely unsupported claims as warnings, but it does not delete suggestions.
+Response: `AnalysisReport` with `analysis_id`, component scores, requirements, chunks, matches, missing requirements, rewrite suggestions, and warning metadata. Raw embeddings are not returned.
 
-Rewrite suggestions should not be treated as unconstrained generation. They are tied to `supporting_evidence_ids` and should preserve the candidate's original facts, tools, numbers, scope, outcomes, and leadership claims unless those facts are present in the source resume evidence.
-
-Future LLM rewrite providers can implement `RewriteProvider`, and future hallucination checkers can implement `HallucinationProvider`. Both can be backed by OpenAI or a local LLM while keeping the route handlers and `AnalysisReport` contract stable.
-
-## Milestone 4 Notes
-
-Milestone 4 adds a React + TypeScript/Vite single-page UI:
-
-- Resume and job description text inputs with sample content.
-- `/analyze` API client with configurable `VITE_API_BASE_URL`.
-- Match score and component score display.
-- JD requirements, missing requirements, evidence mappings, and resume chunks.
-- Rewrite suggestion review with local Accept/Reject status.
-- Unsupported-claim and high-risk warning display.
-- Collapsible raw JSON debug output.
-
-The frontend presents the core ResumeAlign flow without turning the product into a black-box rewrite tool: the user can see parsed JD requirements, matched resume evidence, generated suggestions, and hallucination warnings together.
-
-Not implemented in Milestone 4:
-
-- User login or accounts.
-- PostgreSQL or persistent database storage.
-- pgvector.
-- PDF/DOCX parsing.
-- DOCX/PDF export.
-- Real OpenAI API calls by default.
-- Historical version management or deployment.
-
-## Milestone 5 Notes
-
-Milestone 5 adds the Markdown export loop:
-
-- Accept or reject rewrite suggestions in the frontend.
-- Export accepted suggestions to Markdown.
-- Optionally export all suggestions for review.
-- Preview the generated Markdown in the page.
-- Copy the Markdown to the clipboard.
-- Download the Markdown as `resumealign_export.md`.
-
-The backend endpoint is `POST /export/markdown`.
+`POST /export/markdown`
 
 Request:
 
@@ -243,12 +184,34 @@ Response:
 }
 ```
 
-By default, only suggestions with `status: "accepted"` are exported. When `include_all` is `true`, pending, accepted, and rejected suggestions are included. The export includes original text, rewritten text, matched requirement ids, supporting evidence ids, risk level, status, and unsupported claims. DOCX/PDF export is not implemented yet.
+By default, Markdown export includes only suggestions with `status: "accepted"`. `include_all: true` exports accepted, pending, and rejected suggestions for review.
 
-## Extension Path
+## What Is Not Implemented Yet
 
-- OpenAI: set the provider environment variables to `openai` to use OpenAI-backed JD parsing, embeddings, rewrite, and hallucination checking while keeping route handlers unchanged.
-- PostgreSQL: add a database-backed `AnalysisStore` implementation behind the existing storage boundary.
-- pgvector: add a `PgVectorStore` implementing the `VectorStore` protocol used by `MatchingService`.
-- PDF/DOCX parsing: add parser adapters before `ResumeParser`, converting uploaded files into normalized text and metadata.
-- DOCX/PDF export: add exporter classes alongside `MarkdownExportService` without changing the analysis pipeline.
+- Real OpenAI calls enabled by default.
+- User login or accounts.
+- PostgreSQL or persistent database storage.
+- pgvector.
+- PDF/DOCX resume upload or parsing.
+- DOCX/PDF export.
+- Historical version management.
+- Production deployment.
+
+## Future Extension Path
+
+- OpenAI provider: set provider env vars to `openai`, configure `OPENAI_API_KEY`, and replace mock/fake behavior through existing provider interfaces.
+- PostgreSQL: add a database-backed `AnalysisStore`.
+- pgvector: add a `PgVectorStore` implementing the existing `VectorStore` protocol.
+- PDF/DOCX parsing: add file parser adapters before `ResumeParser`.
+- DOCX/PDF export: add exporter classes alongside `MarkdownExportService`.
+- Local LLM/embedding models: implement `LLMProvider`, `EmbeddingProvider`, `RewriteProvider`, or `HallucinationProvider`.
+
+## Troubleshooting
+
+- Backend not running: start FastAPI with `uvicorn app.main:app --reload`, then check `http://127.0.0.1:8000/health`.
+- CORS error: confirm the frontend origin is included in `CORS_ORIGINS`.
+- Frontend cannot reach backend: check `VITE_API_BASE_URL` and make sure it points to `http://127.0.0.1:8000`.
+- `npm` not found: install Node.js, then reopen your terminal.
+- No rewrite suggestions generated: the rewrite stage only runs for strong or partial evidence matches. Check evidence mapping support levels and keyword overlap.
+- No accepted suggestions to export: accept at least one suggestion or use `Export All`.
+

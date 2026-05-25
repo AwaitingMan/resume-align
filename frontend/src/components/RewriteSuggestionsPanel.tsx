@@ -4,18 +4,22 @@ interface RewriteSuggestionsPanelProps {
   suggestions: RewriteSuggestion[];
   localStatuses: Record<string, SuggestionStatus>;
   onStatusChange: (key: string, status: SuggestionStatus) => void;
+  onAfterStatusChange?: () => void;
 }
 
 export function RewriteSuggestionsPanel({
   suggestions,
   localStatuses,
-  onStatusChange
+  onStatusChange,
+  onAfterStatusChange
 }: RewriteSuggestionsPanelProps) {
   return (
     <section className="panel">
       <h2>Rewrite Suggestions</h2>
       {suggestions.length === 0 ? (
-        <p className="empty-state">No rewrite suggestions generated.</p>
+        <p className="empty-state">
+          No rewrite suggestions generated. This usually means no strong or partial evidence matches were found.
+        </p>
       ) : (
         <div className="suggestion-list">
           {suggestions.map((suggestion, index) => {
@@ -52,10 +56,23 @@ export function RewriteSuggestionsPanel({
                   </div>
                 )}
                 <div className="button-row">
-                  <button type="button" onClick={() => onStatusChange(key, "accepted")}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onStatusChange(key, "accepted");
+                      onAfterStatusChange?.();
+                    }}
+                  >
                     Accept
                   </button>
-                  <button className="secondary-button" type="button" onClick={() => onStatusChange(key, "rejected")}>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      onStatusChange(key, "rejected");
+                      onAfterStatusChange?.();
+                    }}
+                  >
                     Reject
                   </button>
                 </div>
@@ -71,4 +88,3 @@ export function RewriteSuggestionsPanel({
 export function suggestionKey(suggestion: RewriteSuggestion, index: number) {
   return `${suggestion.original_chunk_id}-${index}`;
 }
-
