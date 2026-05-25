@@ -26,6 +26,8 @@ class AnalysisReport(BaseModel):
     evidence_strength: float
     responsibility_coverage: float
     missing_requirements: List[str] = Field(default_factory=list)
+    seniority_signals: List[str] = Field(default_factory=list)
+    job_keywords: List[str] = Field(default_factory=list)
     job_requirements: List[JobRequirement] = Field(default_factory=list)
     resume_chunks: List[ResumeChunk] = Field(default_factory=list)
     matches: List[EvidenceMatch] = Field(default_factory=list)

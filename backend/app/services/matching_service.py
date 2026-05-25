@@ -62,7 +62,7 @@ class MatchingService:
                         chunk_id=result.record.id,
                         similarity_score=round(result.score, 4),
                         support_level=support_level,
-                        reason=f"Mock semantic match using local deterministic embeddings; support={support_level.value}.",
+                        reason=f"Semantic match using configured embeddings; support={support_level.value}.",
                     )
                 )
         return matches

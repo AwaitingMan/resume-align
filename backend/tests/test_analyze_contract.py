@@ -21,6 +21,8 @@ def test_analyze_response_structure() -> None:
     assert report["analysis_id"].startswith("analysis_")
     assert isinstance(report["overall_score"], int)
     assert "component_scores" in report
+    assert "seniority_signals" in report
+    assert "job_keywords" in report
     assert report["job_requirements"]
     assert report["resume_chunks"]
     assert report["matches"]

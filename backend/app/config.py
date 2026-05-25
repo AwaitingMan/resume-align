@@ -15,6 +15,10 @@ class MatchThresholds:
 class Settings:
     app_name: str = "ResumeAlign MVP"
     environment: str = os.getenv("APP_ENV", "local")
+    llm_provider: str = os.getenv("LLM_PROVIDER", "mock").lower()
+    embedding_provider: str = os.getenv("EMBEDDING_PROVIDER", "fake").lower()
+    openai_llm_model: str = os.getenv("OPENAI_LLM_MODEL", "gpt-4.1-mini")
+    openai_embedding_model: str = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
     top_k: int = int(os.getenv("MATCH_TOP_K", "3"))
     match_thresholds: MatchThresholds = MatchThresholds(
         strong=float(os.getenv("MATCH_STRONG_THRESHOLD", "0.78")),
@@ -24,4 +28,3 @@ class Settings:
 
 
 settings = Settings()
-

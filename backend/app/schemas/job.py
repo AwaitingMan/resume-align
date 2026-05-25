@@ -18,4 +18,5 @@ class JobRequirement(BaseModel):
 class JDAnalysis(BaseModel):
     requirements: List[JobRequirement] = Field(default_factory=list)
     seniority_level: Optional[str] = None
+    seniority_signals: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)

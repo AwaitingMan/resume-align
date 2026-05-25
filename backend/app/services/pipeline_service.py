@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from app.config import settings
 from app.schemas.report import AnalysisReport
-from app.services.embedding_service import MockEmbeddingProvider
+from app.services.embedding_service import build_embedding_provider
 from app.services.hallucination_checker import HallucinationChecker
 from app.services.jd_parser import JDParser
+from app.services.llm_service import build_llm_provider
 from app.services.matching_service import MatchingService
 from app.services.resume_parser import ResumeParser
 from app.services.rewrite_service import RewriteService
@@ -15,10 +16,11 @@ from app.utils.ids import new_id
 
 class PipelineService:
     def __init__(self) -> None:
-        embedding_provider = MockEmbeddingProvider()
+        llm_provider = build_llm_provider(settings.llm_provider)
+        embedding_provider = build_embedding_provider(settings.embedding_provider)
         vector_store = InMemoryVectorStore()
         self.resume_parser = ResumeParser()
-        self.jd_parser = JDParser()
+        self.jd_parser = JDParser(llm_provider=llm_provider)
         self.matching_service = MatchingService(
             embedding_provider=embedding_provider,
             vector_store=vector_store,
@@ -54,9 +56,10 @@ class PipelineService:
             evidence_strength=component_scores.evidence_strength,
             responsibility_coverage=component_scores.responsibility_coverage,
             missing_requirements=missing_requirements,
+            seniority_signals=jd_analysis.seniority_signals,
+            job_keywords=jd_analysis.keywords,
             job_requirements=jd_analysis.requirements,
             resume_chunks=resume_chunks,
             matches=matches,
             rewrite_suggestions=checked_suggestions,
         )
-

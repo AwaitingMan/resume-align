@@ -1,51 +1,72 @@
 from __future__ import annotations
 
-import re
-from typing import List, Optional
+from typing import List
+
+from pydantic import BaseModel, Field, ValidationError
 
 from app.schemas.common import Importance, RequirementCategory
 from app.schemas.job import JDAnalysis, JobRequirement
+from app.services.errors import JDParseError
+from app.services.llm_service import LLMProvider
 
 
 class JDParser:
-    """Deterministic placeholder for a future LLM-backed JD parser."""
+    """LLM-backed JD parser with Pydantic validation and one retry on bad JSON."""
 
-    SKILL_KEYWORDS = [
-        "Python",
-        "FastAPI",
-        "React",
-        "TypeScript",
-        "JavaScript",
-        "SQL",
-        "PostgreSQL",
-        "Docker",
-        "AWS",
-        "CI/CD",
-        "Machine Learning",
-        "Data Analysis",
-        "API",
-    ]
+    def __init__(self, llm_provider: LLMProvider) -> None:
+        self.llm_provider = llm_provider
 
     def parse(self, job_description: str) -> JDAnalysis:
-        text = job_description.strip()
+        prompt = _build_jd_prompt(job_description)
+        schema = JDParserLLMOutput.model_json_schema()
+        last_error = ""
+
+        for attempt in range(2):
+            raw_response = self.llm_provider.generate_json(prompt=prompt, schema=schema)
+            try:
+                parsed = JDParserLLMOutput.model_validate_json(raw_response)
+                return self._to_jd_analysis(parsed)
+            except ValidationError as exc:
+                last_error = str(exc)
+                prompt = _build_jd_prompt(
+                    job_description,
+                    retry_instruction="Previous output was invalid JSON or failed schema validation. Return only valid JSON.",
+                )
+
+        raise JDParseError(
+            "Unable to parse job description into validated structured JSON.",
+            details={"validation_error": last_error},
+        )
+
+    def _to_jd_analysis(self, parsed: "JDParserLLMOutput") -> JDAnalysis:
         requirements: List[JobRequirement] = []
 
-        for skill in self._find_skills(text):
-            category = self._skill_category(text, skill)
+        for skill in parsed.required_skills:
             requirements.append(
                 JobRequirement(
-                    id=f"req_skill_{len(requirements) + 1}",
-                    category=category,
+                    id=f"req_required_skill_{len(requirements) + 1}",
+                    category=RequirementCategory.required_skill,
                     text=f"Experience with {skill}",
                     keywords=[skill],
-                    importance=Importance.high if category == RequirementCategory.required_skill else Importance.medium,
+                    importance=Importance.high,
                 )
             )
 
-        for responsibility in self._find_responsibilities(text):
+        for skill in parsed.preferred_skills:
             requirements.append(
                 JobRequirement(
-                    id=f"req_resp_{len(requirements) + 1}",
+                    id=f"req_preferred_skill_{len(requirements) + 1}",
+                    category=RequirementCategory.preferred_skill,
+                    text=f"Experience with {skill}",
+                    keywords=[skill],
+                    importance=Importance.medium,
+                )
+            )
+
+        for responsibility in parsed.responsibilities:
+            requirements.append(
+                JobRequirement(
+                    id=f"req_responsibility_{len(requirements) + 1}",
                     category=RequirementCategory.responsibility,
                     text=responsibility,
                     keywords=[],
@@ -53,65 +74,37 @@ class JDParser:
                 )
             )
 
-        if not requirements:
-            requirements = self._fallback_requirements()
-
-        keywords = sorted({keyword for requirement in requirements for keyword in requirement.keywords})
         return JDAnalysis(
             requirements=requirements,
-            seniority_level=self._detect_seniority(text),
-            keywords=keywords,
+            seniority_level=parsed.seniority_signals[0] if parsed.seniority_signals else None,
+            seniority_signals=parsed.seniority_signals,
+            keywords=parsed.keywords,
         )
 
-    def _find_skills(self, text: str) -> List[str]:
-        lower_text = text.lower()
-        return [skill for skill in self.SKILL_KEYWORDS if skill.lower() in lower_text]
 
-    def _skill_category(self, text: str, skill: str) -> RequirementCategory:
-        lower_text = text.lower()
-        preferred_index = min(
-            [idx for idx in [lower_text.find("preferred"), lower_text.find("nice to have")] if idx >= 0],
-            default=-1,
-        )
-        skill_index = lower_text.find(skill.lower())
-        if preferred_index >= 0 and skill_index >= preferred_index:
-            return RequirementCategory.preferred_skill
-        return RequirementCategory.required_skill
+class JDParserLLMOutput(BaseModel):
+    required_skills: List[str] = Field(default_factory=list)
+    preferred_skills: List[str] = Field(default_factory=list)
+    responsibilities: List[str] = Field(default_factory=list)
+    seniority_signals: List[str] = Field(default_factory=list)
+    keywords: List[str] = Field(default_factory=list)
 
-    def _find_responsibilities(self, text: str) -> List[str]:
-        candidates = re.split(r"[\n.;]+", text)
-        responsibilities = []
-        for candidate in candidates:
-            cleaned = candidate.strip(" -\t")
-            if not cleaned:
-                continue
-            if re.search(r"\b(build|develop|design|implement|collaborate|maintain|optimize)\b", cleaned, re.I):
-                responsibilities.append(cleaned)
-            if len(responsibilities) >= 3:
-                break
-        return responsibilities
 
-    def _detect_seniority(self, text: str) -> Optional[str]:
-        lower_text = text.lower()
-        for level in ["senior", "staff", "principal", "mid-level", "junior", "entry-level"]:
-            if level in lower_text:
-                return level
-        return None
+def _build_jd_prompt(job_description: str, retry_instruction: str = "") -> str:
+    retry_block = f"\n{retry_instruction}\n" if retry_instruction else ""
+    return f"""
+Extract structured requirements from this job description.
+Return only JSON matching the provided schema.
 
-    def _fallback_requirements(self) -> List[JobRequirement]:
-        return [
-            JobRequirement(
-                id="req_skill_1",
-                category=RequirementCategory.required_skill,
-                text="Experience applying relevant technical skills to business problems",
-                keywords=["technical skills"],
-                importance=Importance.high,
-            ),
-            JobRequirement(
-                id="req_resp_2",
-                category=RequirementCategory.responsibility,
-                text="Communicate project outcomes clearly",
-                keywords=["communication"],
-                importance=Importance.medium,
-            ),
-        ]
+Rules:
+- required_skills: concrete must-have technical or domain skills.
+- preferred_skills: nice-to-have skills.
+- responsibilities: action-oriented job duties.
+- seniority_signals: words or phrases indicating seniority, years, level, or scope.
+- keywords: important ATS-style keywords from the JD.
+- Do not invent requirements that are not present in the JD.
+{retry_block}
+Job description:
+{job_description}
+""".strip()
+

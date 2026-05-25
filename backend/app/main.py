@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from typing import Dict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app.api.routes_analyze import router as analyze_router
 from app.config import settings
+from app.services.errors import PipelineError
 
 
 app = FastAPI(title=settings.app_name)
@@ -17,3 +19,17 @@ def health() -> Dict[str, str]:
 
 
 app.include_router(analyze_router)
+
+
+@app.exception_handler(PipelineError)
+def pipeline_error_handler(request: Request, exc: PipelineError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": {
+                "type": exc.__class__.__name__,
+                "message": exc.message,
+                "details": exc.details,
+            }
+        },
+    )
