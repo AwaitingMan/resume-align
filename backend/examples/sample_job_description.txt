@@ -1,0 +1,11 @@
+We are hiring a software engineer to build and maintain internal web applications.
+
+Required:
+- Experience with Python and FastAPI.
+- Ability to design APIs and work with SQL databases.
+- Collaborate with frontend engineers.
+
+Preferred:
+- React experience.
+- PostgreSQL or Docker experience.
+

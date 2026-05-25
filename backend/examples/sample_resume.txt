@@ -1,0 +1,21 @@
+Alex Chen
+Software Engineer
+
+Summary
+Backend-focused software engineer with experience building Python APIs and data workflows.
+
+Skills
+Python, FastAPI, SQL, PostgreSQL, Docker, React
+
+Experience
+Software Engineer, ExampleCo
+- Built FastAPI services for internal workflow automation.
+- Designed SQL data models and optimized reporting queries.
+- Collaborated with frontend engineers to connect React interfaces to backend APIs.
+
+Projects
+- Created a resume analysis prototype that parsed text input and generated structured summaries.
+
+Education
+State University, B.S. Computer Science
+
