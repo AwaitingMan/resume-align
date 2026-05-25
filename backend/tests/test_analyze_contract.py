@@ -26,6 +26,21 @@ def test_analyze_response_structure() -> None:
     assert report["job_requirements"]
     assert report["resume_chunks"]
     assert report["matches"]
+    assert "rewrite_suggestions" in report
+    assert isinstance(report["rewrite_suggestions"], list)
+    assert report["rewrite_suggestions"]
+    if report["rewrite_suggestions"]:
+        suggestion = report["rewrite_suggestions"][0]
+        assert {
+            "original_chunk_id",
+            "matched_requirement_ids",
+            "original_text",
+            "rewritten_text",
+            "supporting_evidence_ids",
+            "unsupported_claims",
+            "risk_level",
+            "status",
+        }.issubset(suggestion.keys())
     assert "embedding" not in report["resume_chunks"][0]
     assert {
         "order_index",
