@@ -5,3 +5,6 @@ __pycache__/
 venv/
 .env
 *.log
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo

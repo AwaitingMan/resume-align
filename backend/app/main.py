@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes_analyze import router as analyze_router
+from app.api.routes_export import router as export_router
 from app.config import settings
 from app.services.errors import PipelineError
 
@@ -28,6 +29,7 @@ def health() -> Dict[str, str]:
 
 
 app.include_router(analyze_router)
+app.include_router(export_router)
 
 
 @app.exception_handler(PipelineError)

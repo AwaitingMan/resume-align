@@ -32,6 +32,9 @@ backend/
   examples/
   tests/
 frontend/
+  index.html
+  package.json
+  vite.config.ts
   src/
     api/
     components/
@@ -59,6 +62,7 @@ Copy `backend/.env.example` if you want a local env file. The app runs without a
 
 ```text
 APP_ENV=local
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 LLM_PROVIDER=mock
 EMBEDDING_PROVIDER=fake
 REWRITE_PROVIDER=mock
@@ -85,10 +89,19 @@ OPENAI_API_KEY=your_api_key_here
 
 Do not commit `.env`; it is ignored by `.gitignore`.
 
+Frontend environment:
+
+```text
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
+
+`VITE_API_BASE_URL` controls where the React app sends `/analyze` requests. `CORS_ORIGINS` controls which frontend origins FastAPI allows during local development. The default provider configuration is mock/fake/rule-based and does not require an API key.
+
 ## Run the Backend
 
 ```bash
 cd backend
+.\.venv\Scripts\activate
 uvicorn app.main:app --reload
 ```
 
@@ -130,7 +143,7 @@ npm run build
 
 ```bash
 cd backend
-pytest
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 ## Manual Demo
@@ -138,9 +151,9 @@ pytest
 1. Start the backend with `uvicorn app.main:app --reload` from `backend/`.
 2. Start the frontend with `npm run dev` from `frontend/`.
 3. Open `http://localhost:5173`.
-4. Use the sample resume and job description, or paste your own text.
+4. Use the sample resume and sample JD, or paste your own text.
 5. Click `Analyze`.
-6. Review the score, JD requirements, missing requirements, evidence mappings, resume chunks, rewrite suggestions, and unsupported-claim warnings.
+6. Review the score, JD requirements, evidence mapping, resume chunks, rewrite suggestions, and warnings.
 
 ## Example Analyze Request
 
@@ -178,7 +191,7 @@ Future LLM rewrite providers can implement `RewriteProvider`, and future halluci
 
 ## Milestone 4 Notes
 
-Milestone 4 adds a React + TypeScript single-page MVP:
+Milestone 4 adds a React + TypeScript/Vite single-page UI:
 
 - Resume and job description text inputs with sample content.
 - `/analyze` API client with configurable `VITE_API_BASE_URL`.
@@ -189,6 +202,48 @@ Milestone 4 adds a React + TypeScript single-page MVP:
 - Collapsible raw JSON debug output.
 
 The frontend presents the core ResumeAlign flow without turning the product into a black-box rewrite tool: the user can see parsed JD requirements, matched resume evidence, generated suggestions, and hallucination warnings together.
+
+Not implemented in Milestone 4:
+
+- User login or accounts.
+- PostgreSQL or persistent database storage.
+- pgvector.
+- PDF/DOCX parsing.
+- DOCX/PDF export.
+- Real OpenAI API calls by default.
+- Historical version management or deployment.
+
+## Milestone 5 Notes
+
+Milestone 5 adds the Markdown export loop:
+
+- Accept or reject rewrite suggestions in the frontend.
+- Export accepted suggestions to Markdown.
+- Optionally export all suggestions for review.
+- Preview the generated Markdown in the page.
+- Copy the Markdown to the clipboard.
+- Download the Markdown as `resumealign_export.md`.
+
+The backend endpoint is `POST /export/markdown`.
+
+Request:
+
+```json
+{
+  "rewrite_suggestions": [],
+  "include_all": false
+}
+```
+
+Response:
+
+```json
+{
+  "markdown": "# Tailored Resume Suggestions\n..."
+}
+```
+
+By default, only suggestions with `status: "accepted"` are exported. When `include_all` is `true`, pending, accepted, and rejected suggestions are included. The export includes original text, rewritten text, matched requirement ids, supporting evidence ids, risk level, status, and unsupported claims. DOCX/PDF export is not implemented yet.
 
 ## Extension Path
 

@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { analyzeResume } from "./api/client";
+import { analyzeResume, exportMarkdown } from "./api/client";
 import { EvidenceMappingTable } from "./components/EvidenceMappingTable";
 import { JDAnalysisPanel } from "./components/JDAnalysisPanel";
+import { MarkdownExportPanel } from "./components/MarkdownExportPanel";
 import { MatchScoreCard } from "./components/MatchScoreCard";
 import { MissingRequirementsPanel } from "./components/MissingRequirementsPanel";
 import { RawJsonDebug } from "./components/RawJsonDebug";
 import { ResumeChunksPanel } from "./components/ResumeChunksPanel";
 import { RewriteSuggestionsPanel } from "./components/RewriteSuggestionsPanel";
+import { suggestionKey } from "./components/RewriteSuggestionsPanel";
 import { TextInputPanel } from "./components/TextInputPanel";
 import type { AnalysisReport, SuggestionStatus } from "./types/analysis";
 
@@ -45,12 +47,17 @@ export default function App() {
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const [localStatuses, setLocalStatuses] = useState<Record<string, SuggestionStatus>>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(null);
+  const [markdownPreview, setMarkdownPreview] = useState("");
 
   async function handleAnalyze() {
     setIsLoading(true);
     setErrorMessage(null);
+    setExportErrorMessage(null);
     setLocalStatuses({});
+    setMarkdownPreview("");
     try {
       const analysis = await analyzeResume({
         resume_text: resumeText,
@@ -62,6 +69,66 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function handleExportMarkdown(includeAll: boolean) {
+    if (!report) {
+      return;
+    }
+    const suggestions = suggestionsWithLocalStatuses();
+    const acceptedSuggestions = suggestions.filter((suggestion) => suggestion.status === "accepted");
+    if (!includeAll && acceptedSuggestions.length === 0) {
+      setExportErrorMessage("No accepted suggestions to export.");
+      setMarkdownPreview("");
+      return;
+    }
+
+    setIsExporting(true);
+    setExportErrorMessage(null);
+    try {
+      const markdown = await exportMarkdown({
+        rewrite_suggestions: includeAll ? suggestions : acceptedSuggestions,
+        include_all: includeAll
+      });
+      setMarkdownPreview(markdown);
+    } catch (error) {
+      setExportErrorMessage(error instanceof Error ? error.message : "Markdown export failed.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  function suggestionsWithLocalStatuses() {
+    if (!report) {
+      return [];
+    }
+    return report.rewrite_suggestions.map((suggestion, index) => {
+      const key = suggestionKey(suggestion, index);
+      return {
+        ...suggestion,
+        status: localStatuses[key] ?? suggestion.status
+      };
+    });
+  }
+
+  async function handleCopyMarkdown() {
+    if (!markdownPreview) {
+      return;
+    }
+    await navigator.clipboard.writeText(markdownPreview);
+  }
+
+  function handleDownloadMarkdown() {
+    if (!markdownPreview) {
+      return;
+    }
+    const blob = new Blob([markdownPreview], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "resumealign_export.md";
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -122,6 +189,15 @@ export default function App() {
               }))
             }
           />
+          <MarkdownExportPanel
+            markdown={markdownPreview}
+            errorMessage={exportErrorMessage}
+            isExporting={isExporting}
+            onExportAccepted={() => handleExportMarkdown(false)}
+            onExportAll={() => handleExportMarkdown(true)}
+            onCopy={handleCopyMarkdown}
+            onDownload={handleDownloadMarkdown}
+          />
           <RawJsonDebug report={report} />
         </div>
       ) : (
@@ -133,4 +209,3 @@ export default function App() {
     </main>
   );
 }
-

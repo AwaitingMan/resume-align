@@ -10,6 +10,8 @@ router = APIRouter(prefix="/export", tags=["export"])
 
 @router.post("/markdown", response_model=MarkdownExportResponse)
 def export_markdown(request: MarkdownExportRequest) -> MarkdownExportResponse:
-    markdown = MarkdownExportService().export(request.rewrite_suggestions)
+    markdown = MarkdownExportService().export(
+        suggestions=request.rewrite_suggestions,
+        include_all=request.include_all,
+    )
     return MarkdownExportResponse(markdown=markdown)
-

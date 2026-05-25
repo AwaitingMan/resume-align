@@ -147,6 +147,10 @@ td {
   padding: 12px 14px;
 }
 
+.error-banner.compact {
+  margin: 0 0 12px;
+}
+
 .results-flow {
   display: grid;
   gap: 16px;
@@ -383,6 +387,21 @@ td {
   margin: 12px 0 0;
   overflow-x: auto;
   padding: 12px;
+}
+
+.export-actions {
+  margin-bottom: 12px;
+}
+
+.markdown-preview {
+  background: #111827;
+  border-radius: 6px;
+  color: #e5e7eb;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px;
+  white-space: pre-wrap;
 }
 
 @media (max-width: 900px) {

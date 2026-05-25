@@ -9,6 +9,7 @@ from app.schemas.rewrite import RewriteSuggestion
 
 class MarkdownExportRequest(BaseModel):
     rewrite_suggestions: List[RewriteSuggestion] = Field(default_factory=list)
+    include_all: bool = False
 
 
 class MarkdownExportResponse(BaseModel):
