@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from typing import List, Optional
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,7 @@ class MatchThresholds:
 class Settings:
     app_name: str = "ResumeAlign MVP"
     environment: str = os.getenv("APP_ENV", "local")
+    cors_origins: Optional[List[str]] = None
     llm_provider: str = os.getenv("LLM_PROVIDER", "mock").lower()
     embedding_provider: str = os.getenv("EMBEDDING_PROVIDER", "fake").lower()
     rewrite_provider: str = os.getenv("REWRITE_PROVIDER", "mock").lower()
@@ -29,6 +31,15 @@ class Settings:
         partial=float(os.getenv("MATCH_PARTIAL_THRESHOLD", "0.62")),
         weak=float(os.getenv("MATCH_WEAK_THRESHOLD", "0.50")),
     )
+
+    def __post_init__(self) -> None:
+        if self.cors_origins is None:
+            raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+            object.__setattr__(
+                self,
+                "cors_origins",
+                [origin.strip() for origin in raw_origins.split(",") if origin.strip()],
+            )
 
 
 settings = Settings()
