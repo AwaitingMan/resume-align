@@ -1,7 +1,7 @@
 from app.schemas.common import Importance, RequirementCategory, SupportLevel
 from app.schemas.job import JobRequirement
 from app.schemas.match import EvidenceMatch
-from app.services.scoring_service import ScoringService
+from app.services.scoring_service import SCORE_WEIGHTS, ScoringService
 
 
 def test_scoring_service_returns_component_scores() -> None:
@@ -54,10 +54,19 @@ def test_scoring_service_returns_component_scores() -> None:
 
     overall, components, missing = ScoringService().score(requirements, matches)
 
-    assert overall == 61
     assert components.required_skill_coverage == 1.0
     assert components.responsibility_coverage == 0.65
     assert components.preferred_skill_coverage == 0.0
     assert components.evidence_strength == 0.55
+    expected_overall = round(
+        100
+        * (
+            SCORE_WEIGHTS["required_skill_coverage"] * components.required_skill_coverage
+            + SCORE_WEIGHTS["responsibility_coverage"] * components.responsibility_coverage
+            + SCORE_WEIGHTS["evidence_strength"] * components.evidence_strength
+            + SCORE_WEIGHTS["preferred_skill_coverage"] * components.preferred_skill_coverage
+        )
+    )
+    assert expected_overall == 67
+    assert overall == expected_overall
     assert missing == ["React experience"]
-

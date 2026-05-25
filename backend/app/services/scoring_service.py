@@ -16,6 +16,13 @@ SUPPORT_WEIGHTS = {
     SupportLevel.missing: 0.0,
 }
 
+SCORE_WEIGHTS = {
+    "required_skill_coverage": 0.40,
+    "responsibility_coverage": 0.25,
+    "evidence_strength": 0.20,
+    "preferred_skill_coverage": 0.15,
+}
+
 
 class ScoringService:
     def score(
@@ -42,15 +49,7 @@ class ScoringService:
                 RequirementCategory.preferred_skill,
             ),
         )
-        overall_score = round(
-            100
-            * (
-                0.40 * component_scores.required_skill_coverage
-                + 0.25 * component_scores.responsibility_coverage
-                + 0.20 * component_scores.evidence_strength
-                + 0.15 * component_scores.preferred_skill_coverage
-            )
-        )
+        overall_score = self._overall_score(component_scores)
         missing_requirements = [
             requirement.text
             for requirement in requirements
@@ -58,6 +57,15 @@ class ScoringService:
             in {SupportLevel.weak, SupportLevel.missing}
         ]
         return overall_score, component_scores, missing_requirements
+
+    def _overall_score(self, component_scores: ComponentScores) -> int:
+        weighted_score = (
+            SCORE_WEIGHTS["required_skill_coverage"] * component_scores.required_skill_coverage
+            + SCORE_WEIGHTS["responsibility_coverage"] * component_scores.responsibility_coverage
+            + SCORE_WEIGHTS["evidence_strength"] * component_scores.evidence_strength
+            + SCORE_WEIGHTS["preferred_skill_coverage"] * component_scores.preferred_skill_coverage
+        )
+        return round(100 * weighted_score)
 
     def _best_support_by_requirement(self, matches: List[EvidenceMatch]) -> Dict[str, SupportLevel]:
         grouped: Dict[str, List[SupportLevel]] = defaultdict(list)
