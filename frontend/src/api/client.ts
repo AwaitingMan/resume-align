@@ -1,4 +1,10 @@
-import type { AnalysisReport, AnalyzeRequest, RewriteSuggestion } from "../types/analysis";
+import type {
+  AnalysisReport,
+  AnalyzeRequest,
+  JobRequirement,
+  ResumeChunk,
+  RewriteSuggestion
+} from "../types/analysis";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -15,6 +21,8 @@ export async function analyzeResume(request: AnalyzeRequest): Promise<AnalysisRe
 
 export async function exportMarkdown(request: {
   rewrite_suggestions: RewriteSuggestion[];
+  job_requirements?: JobRequirement[];
+  resume_chunks?: ResumeChunk[];
   include_all?: boolean;
 }): Promise<string> {
   const response = await postJson("/export/markdown", request);

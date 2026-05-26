@@ -13,5 +13,7 @@ def export_markdown(request: MarkdownExportRequest) -> MarkdownExportResponse:
     markdown = MarkdownExportService().export(
         suggestions=request.rewrite_suggestions,
         include_all=request.include_all,
+        job_requirements=request.job_requirements,
+        resume_chunks=request.resume_chunks,
     )
     return MarkdownExportResponse(markdown=markdown)

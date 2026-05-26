@@ -172,6 +172,8 @@ Request:
 ```json
 {
   "rewrite_suggestions": [],
+  "job_requirements": [],
+  "resume_chunks": [],
   "include_all": false
 }
 ```
@@ -184,7 +186,7 @@ Response:
 }
 ```
 
-By default, Markdown export includes only suggestions with `status: "accepted"`. `include_all: true` exports accepted, pending, and rejected suggestions for review.
+By default, Markdown export includes only suggestions with `status: "accepted"`. `include_all: true` exports accepted, pending, and rejected suggestions for review. When `job_requirements` and `resume_chunks` are provided, export output prefers matched requirement text and supporting evidence text instead of raw ids. If lookup data is missing, it falls back to the original requirement or chunk id for compatibility.
 
 ## What Is Not Implemented Yet
 
@@ -214,4 +216,3 @@ By default, Markdown export includes only suggestions with `status: "accepted"`.
 - `npm` not found: install Node.js, then reopen your terminal.
 - No rewrite suggestions generated: the rewrite stage only runs for strong or partial evidence matches. Check evidence mapping support levels and keyword overlap.
 - No accepted suggestions to export: accept at least one suggestion or use `Export All`.
-

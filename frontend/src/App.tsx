@@ -99,6 +99,8 @@ export default function App() {
     try {
       const markdown = await exportMarkdown({
         rewrite_suggestions: includeAll ? suggestions : acceptedSuggestions,
+        job_requirements: report.job_requirements,
+        resume_chunks: report.resume_chunks,
         include_all: includeAll
       });
       setMarkdownPreview(markdown);
